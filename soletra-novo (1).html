@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Soletra – Objeto de Aprendizagem</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;900&family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet">
+<style>
+  /* ── CONFIG PANEL ─────────────────────────────────────────── */
+  :root {
+    --honey:   #F5A623;
+    --gold:    #E8860C;
+    --dark:    #1A1008;
+    --cream:   #FEF6E4;
+    --soft:    #FDE8B0;
+    --green:   #2D9E5A;
+    --red:     #D94040;
+    --gray:    #8C7A5E;
+    --shadow:  rgba(26,16,8,0.18);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Nunito', sans-serif;
+    background: var(--cream);
+    color: var(--dark);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 12px 8px 24px;
+    overflow-x: hidden;
+  }
+
+  /* grain overlay */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 0;
+  }
+
+  .everything { position: relative; z-index: 1; width: 100%; max-width: 520px; }
+
+  /* ── HEADER ───────────────────────────────────────────────── */
+  header {
+    text-align: center;
+    margin-bottom: 14px;
+  }
+  header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(1.8rem, 5vw, 2.6rem);
+    font-weight: 900;
+    letter-spacing: -1px;
+    background: linear-gradient(135deg, var(--gold), var(--honey));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  header p.subtitle {
+    font-size: 0.82rem;
+    color: var(--gray);
+    margin-top: 2px;
+  }
+
+  /* ── SCORE BAR ────────────────────────────────────────────── */
+  .score-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: white;
+    border-radius: 14px;
+    padding: 10px 18px;
+    margin-bottom: 10px;
+    box-shadow: 0 2px 12px var(--shadow);
+  }
+  .score-label { font-size: 0.72rem; color: var(--gray); text-transform: uppercase; letter-spacing: 1px; }
+  .score-value { font-size: 1.6rem; font-weight: 900; color: var(--gold); line-height: 1; }
+  .level-badge {
+    background: var(--soft);
+    border-radius: 20px;
+    padding: 4px 12px;
+    font-weight: 700;
+    font-size: 0.8rem;
+    color: var(--dark);
+  }
+  .progress-track {
+    flex: 1;
+    margin: 0 14px;
+    height: 6px;
+    background: var(--soft);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--honey), var(--gold));
+    border-radius: 99px;
+    width: 0%;
+    transition: width .5s cubic-bezier(.4,0,.2,1);
+  }
+
+  /* ── INPUT DISPLAY ────────────────────────────────────────── */
+  .word-display {
+    min-height: 52px;
+    background: white;
+    border-radius: 14px;
+    padding: 10px 18px;
+    margin-bottom: 10px;
+    box-shadow: 0 2px 12px var(--shadow);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 3px;
+    position: relative;
+  }
+  .word-display .letter-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px; height: 36px;
+    font-size: 1.3rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    border-bottom: 3px solid var(--honey);
+    transition: transform .1s;
+    animation: popIn .15s ease;
+  }
+  .word-display .letter-chip.center-letter { color: var(--gold); }
+  .word-display .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    align-items: center;
+    justify-content: center;
+  }
+  .word-display .placeholder {
+    color: #CCC; font-size: 0.9rem; user-select: none; letter-spacing: 1px;
+  }
+  .word-display .feedback {
+    position: absolute;
+    font-weight: 700;
+    font-size: 0.85rem;
+    border-radius: 8px;
+    padding: 4px 12px;
+    top: -12px;
+    animation: floatUp .9s forwards;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  .feedback.ok  { background: var(--green); color: white; }
+  .feedback.err { background: var(--red);   color: white; }
+
+  @keyframes popIn {
+    from { transform: scale(0.5); opacity:0; }
+    to   { transform: scale(1);   opacity:1; }
+  }
+  @keyframes floatUp {
+    0%   { opacity:1; transform: translateY(0); }
+    80%  { opacity:1; }
+    100% { opacity:0; transform: translateY(-28px); }
+  }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    20%,60% { transform: translateX(-6px); }
+    40%,80% { transform: translateX(6px); }
+  }
+  .shake { animation: shake .35s ease; }
+
+  /* ── HONEYCOMB ────────────────────────────────────────────── */
+  .hive-wrapper {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 14px;
+  }
+  .hive {
+    position: relative;
+    width: 240px;
+    height: 240px;
+  }
+  .hex-btn {
+    position: absolute;
+    width: 72px;
+    height: 72px;
+    cursor: pointer;
+    outline: none;
+    border: none;
+    background: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Nunito', sans-serif;
+    font-size: 1.35rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    color: var(--dark);
+    user-select: none;
+    transition: transform .12s, filter .12s;
+  }
+  .hex-btn:active, .hex-btn.pressed { transform: scale(.88); }
+  .hex-btn svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+  .hex-btn span { position: relative; z-index: 1; pointer-events: none; }
+  .hex-btn.center-hex span { color: var(--dark); }
+  .hex-btn:hover { filter: brightness(1.1); transform: scale(1.05); }
+
+  /* hex positions (top-left corner of each 72×72 box) */
+  /* center */
+  .hex-btn[data-pos="c"] { top: 84px; left: 84px; }
+  /* ring: TL, T, TR, BR, B, BL */
+  .hex-btn[data-pos="0"] { top:  18px; left:  45px; }
+  .hex-btn[data-pos="1"] { top:  18px; left: 123px; }
+  .hex-btn[data-pos="2"] { top:  84px; left: 162px; }
+  .hex-btn[data-pos="3"] { top: 150px; left: 123px; }
+  .hex-btn[data-pos="4"] { top: 150px; left:  45px; }
+  .hex-btn[data-pos="5"] { top:  84px; left:   6px; }
+
+  /* ── ACTION BUTTONS ───────────────────────────────────────── */
+  .actions {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+  .btn {
+    border: none; cursor: pointer;
+    border-radius: 99px;
+    padding: 9px 20px;
+    font-family: 'Nunito', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 700;
+    transition: transform .12s, box-shadow .12s;
+  }
+  .btn:active { transform: scale(.94); }
+  .btn-delete {
+    background: white;
+    color: var(--dark);
+    box-shadow: 0 2px 8px var(--shadow);
+  }
+  .btn-delete:hover { box-shadow: 0 4px 14px var(--shadow); }
+  .btn-shuffle {
+    background: white;
+    color: var(--dark);
+    box-shadow: 0 2px 8px var(--shadow);
+  }
+  .btn-enter {
+    background: linear-gradient(135deg, var(--honey), var(--gold));
+    color: white;
+    box-shadow: 0 4px 16px rgba(245,166,35,.4);
+  }
+  .btn-enter:hover { box-shadow: 0 6px 22px rgba(245,166,35,.55); }
+
+  /* ── FOUND WORDS ──────────────────────────────────────────── */
+  .found-panel {
+    background: white;
+    border-radius: 16px;
+    padding: 14px 18px;
+    box-shadow: 0 2px 12px var(--shadow);
+    margin-bottom: 10px;
+  }
+  .found-panel h3 {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--gray);
+    margin-bottom: 8px;
+  }
+  .found-words {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-height: 28px;
+  }
+  .found-word {
+    background: var(--soft);
+    border-radius: 99px;
+    padding: 3px 12px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--dark);
+    text-transform: uppercase;
+    animation: popIn .2s ease;
+  }
+  .found-word.pangram { background: var(--honey); color: white; }
+
+  /* ── INSTRUCTIONS ─────────────────────────────────────────── */
+  .info-btn {
+    background: none; border: none; cursor: pointer;
+    color: var(--gray); font-size: 0.78rem;
+    display: flex; align-items: center; gap: 4px;
+    margin: 0 auto; padding: 4px 8px;
+    border-radius: 8px;
+    transition: color .15s;
+  }
+  .info-btn:hover { color: var(--gold); }
+
+  .modal-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,.45);
+    z-index: 100;
+    align-items: center; justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--cream);
+    border-radius: 20px;
+    padding: 28px;
+    max-width: 380px;
+    width: 90%;
+    box-shadow: 0 20px 60px rgba(0,0,0,.3);
+    animation: popIn .2s ease;
+  }
+  .modal h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.5rem; font-weight: 900;
+    color: var(--gold); margin-bottom: 12px;
+  }
+  .modal p { font-size: 0.88rem; color: var(--dark); line-height: 1.6; margin-bottom: 10px; }
+  .modal strong { color: var(--gold); }
+  .modal-close {
+    margin-top: 12px;
+    width: 100%;
+    padding: 10px;
+    background: var(--honey);
+    border: none; border-radius: 12px;
+    font-family: 'Nunito', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: white;
+    cursor: pointer;
+  }
+
+  /* ── CONFIG EDIT (teacher mode) ───────────────────────────── */
+  .config-panel {
+    display: none;
+    background: white;
+    border-radius: 16px;
+    padding: 16px 18px;
+    box-shadow: 0 2px 12px var(--shadow);
+    margin-bottom: 10px;
+  }
+  .config-panel h3 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px; color: var(--gray); margin-bottom: 10px; }
+  .config-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+  .config-row label { font-size: 0.8rem; font-weight: 700; color: var(--dark); }
+  .config-row input, .config-row textarea {
+    border: 2px solid var(--soft);
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-family: 'Nunito', sans-serif;
+    font-size: 0.85rem;
+    outline: none;
+    transition: border-color .2s;
+    resize: vertical;
+  }
+  .config-row input:focus, .config-row textarea:focus { border-color: var(--honey); }
+  .config-row small { font-size: 0.72rem; color: var(--gray); }
+  .btn-apply {
+    background: var(--honey);
+    color: white;
+    border: none;
+    border-radius: 10px;
+    padding: 9px 18px;
+    font-family: 'Nunito', sans-serif;
+    font-weight: 700;
+    font-size: 0.85rem;
+    cursor: pointer;
+    width: 100%;
+  }
+
+  .teacher-toggle {
+    text-align: center;
+    margin-bottom: 8px;
+  }
+  .teacher-toggle button {
+    background: none; border: 1px dashed var(--soft);
+    border-radius: 8px; padding: 4px 12px;
+    font-size: 0.72rem; color: var(--gray); cursor: pointer;
+    font-family: 'Nunito', sans-serif;
+    transition: border-color .2s, color .2s;
+  }
+  .teacher-toggle button:hover { border-color: var(--honey); color: var(--gold); }
+
+  /* ── CELEBRATION ──────────────────────────────────────────── */
+  .celebration {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(245,166,35,.15);
+    z-index: 200;
+    align-items: center; justify-content: center;
+    text-align: center;
+  }
+  .celebration.open { display: flex; }
+  .celebration-box {
+    background: white;
+    border-radius: 24px;
+    padding: 32px;
+    animation: popIn .3s ease;
+    max-width: 320px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.2);
+  }
+  .celebration-box .emoji { font-size: 3rem; }
+  .celebration-box h2 { font-family: 'Playfair Display', serif; font-size: 1.6rem; color: var(--gold); margin: 8px 0 4px; }
+  .celebration-box p { font-size: 0.9rem; color: var(--gray); margin-bottom: 16px; }
+  .celebration-box button {
+    background: var(--honey); color: white; border: none;
+    border-radius: 12px; padding: 10px 24px;
+    font-family: 'Nunito', sans-serif; font-weight: 700;
+    font-size: 0.95rem; cursor: pointer;
+  }
+
+  @media (max-width: 400px) {
+    .hive { width: 200px; height: 200px; }
+    .hex-btn { width: 60px; height: 60px; font-size: 1.1rem; }
+    .hex-btn[data-pos="c"] { top: 70px; left: 70px; }
+    .hex-btn[data-pos="0"] { top:  14px; left: 37px; }
+    .hex-btn[data-pos="1"] { top:  14px; left: 103px; }
+    .hex-btn[data-pos="2"] { top:  70px; left: 135px; }
+    .hex-btn[data-pos="3"] { top: 126px; left: 103px; }
+    .hex-btn[data-pos="4"] { top: 126px; left:  37px; }
+    .hex-btn[data-pos="5"] { top:  70px; left:   5px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ══ INSTRUCTIONS MODAL ══════════════════════════════════════ -->
+<div class="modal-overlay" id="helpModal">
+  <div class="modal">
+    <h2>🐝 Como Jogar</h2>
+    <p>Monte palavras usando as <strong>7 letras</strong> da colmeia.</p>
+    <p>A <strong>letra central (dourada)</strong> deve estar presente em toda palavra.</p>
+    <p>Cada letra pode ser usada <strong>mais de uma vez</strong>. As palavras precisam ter <strong>no mínimo 4 letras</strong>.</p>
+    <p>Palavras mais longas valem <strong>mais pontos</strong>. Uma palavra que usa <strong>todas as 7 letras</strong> vale pontos bônus!</p>
+    <button class="modal-close" onclick="document.getElementById('helpModal').classList.remove('open')">Entendi! Vamos jogar 🍯</button>
+  </div>
+</div>
+
+<!-- ══ CELEBRATION MODAL ════════════════════════════════════════ -->
+<div class="celebration" id="celebration">
+  <div class="celebration-box">
+    <div class="emoji">🏆</div>
+    <h2>Parabéns!</h2>
+    <p id="celebMsg">Você encontrou todas as palavras!</p>
+    <button onclick="document.getElementById('celebration').classList.remove('open')">Continuar</button>
+  </div>
+</div>
+
+<!-- ══ MAIN ════════════════════════════════════════════════════ -->
+<div class="everything">
+
+  <header>
+    <h1>🐝 Soletra</h1>
+    <p class="subtitle">Forme palavras com as letras da colmeia</p>
+  </header>
+
+  <!-- Score -->
+  <div class="score-bar">
+    <div>
+      <div class="score-label">Pontos</div>
+      <div class="score-value" id="scoreVal">0</div>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+    <div class="level-badge" id="levelBadge">Iniciante</div>
+  </div>
+
+  <!-- Word display -->
+  <div class="word-display" id="wordDisplay">
+    <span class="placeholder" id="placeholder">Clique nas letras…</span>
+    <span class="chips" id="chips"></span>
+  </div>
+
+  <!-- Honeycomb -->
+  <div class="hive-wrapper">
+    <div class="hive" id="hive"></div>
+  </div>
+
+  <!-- Actions -->
+  <div class="actions">
+    <button class="btn btn-delete" onclick="deleteLetter()">⌫ Apagar</button>
+    <button class="btn btn-shuffle" onclick="shuffleOuter()">🔀 Embaralhar</button>
+    <button class="btn btn-enter" onclick="submitWord()">Confirmar →</button>
+  </div>
+
+  <!-- Found words -->
+  <div class="found-panel">
+    <h3>Palavras encontradas (<span id="foundCount">0</span>/<span id="totalCount">0</span>)</h3>
+    <div class="found-words" id="foundWords"></div>
+  </div>
+
+  <!-- Info + Teacher -->
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+    <button class="info-btn" onclick="document.getElementById('helpModal').classList.add('open')">
+      ❓ Como jogar
+    </button>
+    <div class="teacher-toggle">
+      <button onclick="toggleConfig()">⚙️ Modo Professor</button>
+    </div>
+  </div>
+
+  <!-- Config panel -->
+  <div class="config-panel" id="configPanel">
+    <h3>⚙️ Configurar Jogo</h3>
+    <div class="config-row">
+      <label>Letra Central (obrigatória)</label>
+      <input type="text" id="cfgCenter" maxlength="1" placeholder="Ex: A">
+    </div>
+    <div class="config-row">
+      <label>Letras da Colmeia (6 letras, sem a central)</label>
+      <input type="text" id="cfgOuter" maxlength="6" placeholder="Ex: BCDELO">
+      <small>Digite exatamente 6 letras, sem repetir a central.</small>
+    </div>
+    <div class="config-row">
+      <label>Lista de Palavras Aceitas</label>
+      <textarea id="cfgWords" rows="4" placeholder="Uma palavra por linha ou separadas por vírgula. Ex:&#10;bola&#10;calo&#10;lado"></textarea>
+      <small>Mínimo 4 letras. Devem usar a letra central.</small>
+    </div>
+    <div class="config-row">
+      <label>Pontuação máxima (opcional)</label>
+      <input type="number" id="cfgMaxScore" placeholder="Ex: 40">
+      <small>Usado para calcular a barra de progresso. Deixe em branco para automático.</small>
+    </div>
+    <button class="btn-apply" onclick="applyConfig()">✅ Aplicar Configurações</button>
+  </div>
+
+</div><!-- /everything -->
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  DEFAULT GAME CONFIG — Mude aqui ou use o Modo Professor!
+// ═══════════════════════════════════════════════════════════
+let GAME = {
+  center: 'A',
+  outer:  ['C','R','E','T','O','L'],
+  words: [
+    'CARO','CARA','CARO','ROLA','RALO','RELA','REAL','RATO',
+    'RETA','TOCA','TORA','TOLA','TELA','ALCE',
+    'ACRE','ATOR','ALTO','ARCO','ARCO','ORCA',
+    'CELA','CARA','COLA','COAR','LATA','LACE',
+    'LOCAR','CORAL','CALOR','COLAR','TROCAR','CARTA',
+    'ORAR','LOROTA','LOCAL','TOLERAR','COLETORA','CLARO'
+  ].map(w => w.toUpperCase()),
+  maxScore: null
+};
+
+// ═══════════════════════════════════════════════════════════
+const LEVELS = [
+  { name: 'Iniciante', pct: 0 },
+  { name: 'Bom',       pct: 0.08 },
+  { name: 'Ótimo',     pct: 0.15 },
+  { name: 'Excelente', pct: 0.25 },
+  { name: 'Incrível',  pct: 0.40 },
+  { name: 'Gênio',     pct: 0.60 },
+  { name: 'Ás das Letras', pct: 1.0 },
+];
+
+let current = [];
+let found   = new Set();
+let score   = 0;
+let totalMaxScore = 0;
+
+function wordScore(w) {
+  const n = w.length;
+  if (n < 4) return 0;
+  if (n === 4) return 1;
+  let pts = n;
+  if (isPangram(w)) pts += 7;
+  return pts;
+}
+function isPangram(w) {
+  const all = [GAME.center, ...GAME.outer].map(l=>l.toUpperCase());
+  return all.every(l => w.includes(l));
+}
+function computeMaxScore() {
+  if (GAME.maxScore) return GAME.maxScore;
+  return GAME.words.reduce((s,w) => s + wordScore(w), 0);
+}
+
+// ── BUILD HEX ─────────────────────────────────────────────
+const HEX_SVG = (fill) =>
+  `<svg viewBox="0 0 86 100" xmlns="http://www.w3.org/2000/svg">
+    <polygon points="43,2 84,25 84,75 43,98 2,75 2,25"
+      fill="${fill}" stroke="rgba(255,255,255,0.4)" stroke-width="2"
+      style="filter:drop-shadow(0 3px 6px rgba(0,0,0,0.15))"/>
+  </svg>`;
+
+function buildHive() {
+  const hive = document.getElementById('hive');
+  hive.innerHTML = '';
+  const letters = [GAME.center.toUpperCase(), ...GAME.outer.map(l=>l.toUpperCase())];
+  const positions = ['c','0','1','2','3','4','5'];
+  letters.forEach((letter, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'hex-btn' + (i===0?' center-hex':'');
+    btn.dataset.pos = positions[i];
+    btn.dataset.letter = letter;
+    btn.innerHTML = HEX_SVG(i===0 ? '#F5A623' : '#FDE8B0') + `<span>${letter}</span>`;
+    btn.addEventListener('click', () => addLetter(letter, i===0));
+    hive.appendChild(btn);
+  });
+}
+
+// ── INPUT ──────────────────────────────────────────────────
+function addLetter(letter, isCenter) {
+  current.push({ letter, isCenter });
+  renderWord();
+  animateHex(letter);
+}
+function deleteLetter() {
+  if (current.length) { current.pop(); renderWord(); }
+}
+function clearCurrent() { current = []; renderWord(); }
+
+function renderWord() {
+  const ph    = document.getElementById('placeholder');
+  const chips = document.getElementById('chips');
+
+  chips.innerHTML = '';
+
+  if (current.length === 0) {
+    ph.style.display = '';
+    return;
+  }
+  ph.style.display = 'none';
+  current.forEach(({letter, isCenter}) => {
+    const chip = document.createElement('span');
+    chip.className = 'letter-chip' + (isCenter ? ' center-letter' : '');
+    chip.textContent = letter;
+    chips.appendChild(chip);
+  });
+}
+
+function animateHex(letter) {
+  const btns = document.querySelectorAll('.hex-btn');
+  btns.forEach(btn => {
+    if (btn.dataset.letter === letter.toUpperCase()) {
+      btn.classList.add('pressed');
+      setTimeout(() => btn.classList.remove('pressed'), 120);
+    }
+  });
+}
+
+function showFeedback(msg, ok) {
+  const disp = document.getElementById('wordDisplay');
+  disp.querySelectorAll('.feedback').forEach(f => f.remove());
+  const el = document.createElement('span');
+  el.className = 'feedback ' + (ok ? 'ok' : 'err');
+  el.textContent = msg;
+  disp.appendChild(el);
+  if (!ok) disp.classList.add('shake');
+  setTimeout(() => { el.remove(); disp.classList.remove('shake'); }, 900);
+}
+
+// ── SUBMIT ─────────────────────────────────────────────────
+function submitWord() {
+  const word = current.map(c=>c.letter).join('').toUpperCase();
+  if (word.length < 4) { showFeedback('Mínimo 4 letras!', false); return; }
+  if (!word.includes(GAME.center.toUpperCase())) {
+    showFeedback(`Precisa da letra ${GAME.center.toUpperCase()}!`, false); return;
+  }
+  if (found.has(word)) { showFeedback('Já encontrada!', false); return; }
+  if (!GAME.words.includes(word)) { showFeedback('Não está na lista!', false); return; }
+
+  // Valid!
+  found.add(word);
+  const pts = wordScore(word);
+  score += pts;
+  clearCurrent();
+  addFoundWord(word);
+  updateScore();
+  const isPan = isPangram(word);
+  showFeedback(isPan ? `+${pts} PANGRAMA! 🌟` : `+${pts} ${getWow()}`, true);
+
+  if (found.size === GAME.words.length) {
+    setTimeout(() => {
+      document.getElementById('celebMsg').textContent =
+        `Você encontrou todas as ${GAME.words.length} palavras com ${score} pontos! 🍯`;
+      document.getElementById('celebration').classList.add('open');
+    }, 600);
+  }
+}
+
+function getWow() {
+  const wow = ['Ótimo!','Incrível!','Boa!','Excelente!','Que palavra!','Parabéns!'];
+  return wow[Math.floor(Math.random()*wow.length)];
+}
+
+function addFoundWord(word) {
+  const container = document.getElementById('foundWords');
+  const span = document.createElement('span');
+  span.className = 'found-word' + (isPangram(word) ? ' pangram' : '');
+  span.textContent = word;
+  container.appendChild(span);
+  document.getElementById('foundCount').textContent = found.size;
+}
+
+function updateScore() {
+  document.getElementById('scoreVal').textContent = score;
+  const pct = Math.min(score / totalMaxScore, 1);
+  document.getElementById('progressFill').style.width = (pct*100)+'%';
+  // Level
+  let level = LEVELS[0];
+  for (const l of LEVELS) { if (pct >= l.pct) level = l; }
+  document.getElementById('levelBadge').textContent = level.name;
+}
+
+// ── SHUFFLE ────────────────────────────────────────────────
+function shuffleOuter() {
+  for (let i = GAME.outer.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random()*(i+1));
+    [GAME.outer[i], GAME.outer[j]] = [GAME.outer[j], GAME.outer[i]];
+  }
+  buildHive();
+}
+
+// ── KEYBOARD ───────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  const key = e.key.toUpperCase();
+  if (key === 'ENTER')     { submitWord(); return; }
+  if (key === 'BACKSPACE') { deleteLetter(); return; }
+  if (key === 'ESCAPE')    { clearCurrent(); return; }
+  const all = [GAME.center.toUpperCase(), ...GAME.outer.map(l=>l.toUpperCase())];
+  if (all.includes(key)) {
+    addLetter(key, key === GAME.center.toUpperCase());
+  }
+});
+
+// ── TEACHER MODE ───────────────────────────────────────────
+function toggleConfig() {
+  const panel = document.getElementById('configPanel');
+  const visible = panel.style.display === 'block';
+  panel.style.display = visible ? 'none' : 'block';
+  if (!visible) {
+    document.getElementById('cfgCenter').value = GAME.center;
+    document.getElementById('cfgOuter').value  = GAME.outer.join('');
+    document.getElementById('cfgWords').value  = GAME.words.join('\n');
+    document.getElementById('cfgMaxScore').value = GAME.maxScore || '';
+  }
+}
+
+function applyConfig() {
+  const center = document.getElementById('cfgCenter').value.trim().toUpperCase();
+  const outer  = document.getElementById('cfgOuter').value.trim().toUpperCase().split('');
+  const rawWords = document.getElementById('cfgWords').value;
+  const maxScore = parseInt(document.getElementById('cfgMaxScore').value) || null;
+
+  if (!center || center.length !== 1) { alert('Letra central inválida.'); return; }
+  if (outer.length !== 6) { alert('Digite exatamente 6 letras para a colmeia.'); return; }
+
+  const words = rawWords.split(/[\n,]+/)
+    .map(w => w.trim().toUpperCase())
+    .filter(w => w.length >= 4 && w.includes(center));
+
+  if (words.length === 0) { alert('Nenhuma palavra válida encontrada. Verifique se as palavras têm ≥4 letras e usam a letra central.'); return; }
+
+  GAME = { center, outer, words, maxScore };
+  resetGame();
+  document.getElementById('configPanel').style.display = 'none';
+}
+
+function resetGame() {
+  found = new Set();
+  score = 0;
+  current = [];
+  totalMaxScore = computeMaxScore();
+  document.getElementById('foundWords').innerHTML = '';
+  document.getElementById('foundCount').textContent = '0';
+  document.getElementById('totalCount').textContent = GAME.words.length;
+  renderWord();
+  updateScore();
+  buildHive();
+}
+
+// ── INIT ───────────────────────────────────────────────────
+function init() {
+  // Normalize game words
+  GAME.words = [...new Set(GAME.words.map(w=>w.toUpperCase()))];
+  totalMaxScore = computeMaxScore();
+  document.getElementById('totalCount').textContent = GAME.words.length;
+  buildHive();
+  renderWord();
+  updateScore();
+
+  // Show help on first load
+  setTimeout(() => {
+    if (!sessionStorage.getItem('soletra_seen')) {
+      document.getElementById('helpModal').classList.add('open');
+      sessionStorage.setItem('soletra_seen','1');
+    }
+  }, 400);
+}
+
+init();
+</script>
+</body>
+</html>
